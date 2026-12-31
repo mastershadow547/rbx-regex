@@ -29,22 +29,22 @@ export type Node =
 	| Backref
 	| { t: "repeat", node: Node, min: number, max: number, greedy: boolean }
 
-export type Opcode =
-	"char" | "set" | "split" | "jump" | "save" | "greedy" | "lazy"
-	| "assert" | "mark" | "check" | "backref" | "atomic" | "look" | "match"
-
-export type Instruction = {
-	op: Opcode,
-	x: number, -- char code, slot, register, jump target, group or minimum
-	y: number, -- second jump target or maximum
-	f: Predicate?,
-	kind: AssertKind?,
-	sub: { Instruction }?, -- body of an atomic group or lookaround
-	flag: boolean, -- lookahead, or case-insensitive backreference
-	neg: boolean,
+-- A compiled pattern. `code` holds fixed-size instructions:
+--   u8 opcode, u8 flags, u16 unused, u32 x, u32 y, u32 z
+export type Program = {
+	code: buffer,
+	sets: { buffer }, -- 256 bytes each: 1 if that code is in the set
+	wide: { Predicate }, -- same sets, for code points above 255
+	subs: { Program }, -- bodies of atomic groups and lookarounds
+	captures: boolean, -- true if running it can change a capture
+	registers: number, -- root program only
+	-- search hints, root program only
+	anchored: boolean,
+	prefix: string?, -- every match starts with this text
+	required: string?, -- every match contains this text
+	first: buffer?, -- 256 bytes: which codes can start a match
+	firstWide: Predicate?,
 }
-
-export type Program = { Instruction }
 
 -- Subject text, stored in buffers for fast reads
 export type Input = {
@@ -57,7 +57,7 @@ export type Input = {
 export type Budget = { steps: number, maxSteps: number }
 
 export type Options = {
-	maxSteps: number?, -- work allowed per call (default 5,000,000)
+	maxSteps: number?, -- instructions allowed per call (default 10,000,000)
 	maxSubjectLength: number?, -- bytes (default 1,000,000)
 	maxPatternLength: number?, -- bytes (default 1,000)
 }
@@ -71,4 +71,4 @@ export type Match = {
 	groupCount: number,
 }
 
-return nil
+return {}
